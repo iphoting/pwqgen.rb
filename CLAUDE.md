@@ -31,4 +31,4 @@ bundle exec rake features   # cucumber integration tests only
 - `Pwqgen::Generator::DEFAULT_SEPARATORS` holds the separator character set; pass a custom array to `Generator.new` to override.
 - CI runs a matrix across Ruby **3.2, 3.3, 3.4, and 4.0** via `.github/workflows/test.yml`.
 - Releases are handled by `googleapis/release-please-action` on pushes to `master`, configured in `release-please-config.json` and `.release-please-manifest.json`; version lives in `lib/pwqgen/version.rb`. The gem is published through RubyGems trusted publishing, so there is no API key secret.
-- GitHub Actions are pinned to commit SHAs; Dependabot keeps them current.
+- In `release.yml`, third-party actions are pinned to commit SHAs. `actions/checkout`, and all actions in `test.yml`, use major version tags. Dependabot updates both.
