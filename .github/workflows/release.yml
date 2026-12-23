@@ -1,58 +1,65 @@
 name: Release
+
 on:
   push:
-    branches:
-      - "master" # main only
+    branches: [master]
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  release:
+  release-please:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the tag and GitHub release
+      issues: write # create the release labels
+      pull-requests: write # open and update the release PR
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      # Configured in release-please-config.json and .release-please-manifest.json
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         with:
-          release-type: ruby
-          package-name: "pwqgen.rb"
-          bump-minor-pre-major: true
-          bump-patch-for-minor-pre-major: true
-          version-file: "lib/pwqgen/version.rb"
+          target-branch: master # otherwise the default branch, develop, is used
 
-      # Checkout code
-      - uses: actions/checkout@v4
-        if: ${{ steps.release.outputs.release_created }}
+  test:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
 
-      # Setup ruby
-      - uses: ruby/setup-ruby@v1
+  publish:
+    needs: [release-please, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write # attach the gem to the GitHub release
+      id-token: write # RubyGems trusted publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          bundler-cache: true
-        if: ${{ steps.release.outputs.release_created }}
-      - name: Run tests
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+      # No bundler-cache: published artifacts should not depend on a shared cache.
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - name: Build gem
         run: |
-          bundle exec rake test
-        if: ${{ steps.release.outputs.release_created }}
-
-      # Publish if release was created
-      - name: publish gem
-        run: |
-          mkdir -p $HOME/.gem
-          touch $HOME/.gem/credentials
-          chmod 0600 $HOME/.gem/credentials
-          printf -- "---\n:rubygems_api_key: ${GEM_HOST_API_KEY}\n" > $HOME/.gem/credentials
+          bundle install
           bundle exec rake build
-          gem push pkg/*.gem
+      - uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+      - name: Publish to RubyGems
+        run: gem push pkg/*.gem
+      - name: Upload release artifact
         env:
-          # Make sure to update the secret name
-          # if yours isn't named RUBYGEMS_AUTH_TOKEN
-          GEM_HOST_API_KEY: "${{secrets.RUBYGEMS_AUTH_TOKEN}}"
-        if: ${{ steps.release.outputs.release_created }}
-
-      - name: Upload Release Artifact
-        if: ${{ steps.release.outputs.release_created }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run:
-          gh release upload ${{ steps.release.outputs.tag_name }} pkg/*.gem
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+        run: gh release upload "$TAG_NAME" pkg/*.gem
