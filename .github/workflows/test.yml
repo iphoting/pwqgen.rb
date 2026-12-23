@@ -1,20 +1,36 @@
 name: Run tests
-on: [push, pull_request]
+
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
+  workflow_call: # reused by release.yml as the gate before publishing
+
+permissions:
+  contents: read
+
+concurrency:
+  # The "test-" prefix keeps this distinct from the caller's group in release.yml.
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   run-tests:
+    name: run-tests (${{ matrix.ruby-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         ruby-version: ['3.2', '3.3', '3.4', '4.0']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Ruby ${{ matrix.ruby-version }}
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: ${{ matrix.ruby-version }}
           bundler-cache: true
       - name: Run tests
-        run: |
-          bundle exec rake test
+        run: bundle exec rake test
