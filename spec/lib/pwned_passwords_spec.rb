@@ -36,7 +36,15 @@ describe Pwqgen::PwnedPasswords do
 		expect(@request["Add-Padding"]).to eq("true")
 		expect(@request.body).to be_nil
 		expect(Net::HTTP).to have_received(:start)
-			.with("api.pwnedpasswords.com", 443, hash_including(use_ssl: true))
+			.with("api.pwnedpasswords.com", 443, any_args, hash_including(use_ssl: true))
+	end
+
+	it "should honour the proxy configured for https" do
+		stub_response(Net::HTTPOK, "200", other)
+		allow_any_instance_of(URI::HTTPS).to receive(:find_proxy).and_return(URI("http://me:p%40ss@proxy.test:8080"))
+		described_class.count("password")
+		expect(Net::HTTP).to have_received(:start)
+			.with("api.pwnedpasswords.com", 443, "proxy.test", 8080, "me", "p@ss", hash_including(use_ssl: true))
 	end
 
 	it "should raise LookupError on an HTTP error" do

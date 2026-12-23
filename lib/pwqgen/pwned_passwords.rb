@@ -53,7 +53,7 @@ module Pwqgen
 			# Pads the response, so its size does not hint at the prefix requested.
 			request["Add-Padding"] = "true"
 
-			response = Net::HTTP.start(uri.host, uri.port, use_ssl: true,
+			response = Net::HTTP.start(uri.host, uri.port, *proxy_for(uri), use_ssl: true,
 				open_timeout: TIMEOUT, read_timeout: TIMEOUT) { |http| http.request(request) }
 			unless response.is_a?(Net::HTTPOK)
 				raise LookupError, "Pwned Passwords lookup failed: HTTP #{response.code}"
@@ -64,5 +64,15 @@ module Pwqgen
 			raise LookupError, "Pwned Passwords lookup failed: #{e.message}"
 		end
 		private_class_method :fetch_range
+
+		# Net::HTTP on its own only honours http_proxy, even for https requests.
+		def self.proxy_for(uri)
+			proxy = uri.find_proxy
+			return [nil] unless proxy
+
+			credentials = [proxy.user, proxy.password].map { |v| v && URI.decode_www_form_component(v) }
+			[proxy.hostname, proxy.port, *credentials]
+		end
+		private_class_method :proxy_for
 	end
 end
