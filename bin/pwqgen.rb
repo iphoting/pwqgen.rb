@@ -10,7 +10,7 @@ doc = <<DOCOPT
 Generate a random pronouncable passphrase.
 
 Usage:
-  #{filename} [LENGTH]
+  #{filename} [--check-pwned] [LENGTH]
   #{filename} [-h | --help]
   #{filename} [-v | --version]
 
@@ -18,20 +18,20 @@ Arguments:
   LENGTH          Number of words in the passphrase. [default: 3]
 
 Options:
-  -h, --help      show this help message and exit
-  -v, --version   show version and exit
+  -p, --check-pwned  only output a passphrase not found in known breaches
+                     (queries api.pwnedpasswords.com; the passphrase is not sent)
+  -h, --help         show this help message and exit
+  -v, --version      show version and exit
 
 DOCOPT
 
 begin
   options = Docopt::docopt(doc, :version => Pwqgen::VERSION)
 
-  if ARGV.length > 0 && ARGV[0].to_s.match(/\A[+-]?\d+?(\.\d+)?\Z/) then
-    puts Pwqgen.generate(ARGV[0].to_i)
-  else
-    puts Pwqgen.generate
-  end
+  length = options['LENGTH'].to_s.match?(/\A[+-]?\d+?(\.\d+)?\Z/) ? options['LENGTH'].to_i : 3
+  puts Pwqgen.generate(length, check_pwned: options['--check-pwned'])
 rescue Docopt::Exit => e
   puts e.message
+rescue Pwqgen::PwnedPasswords::LookupError, Pwqgen::Generator::PwnedError => e
+  abort "#{filename}: #{e.message}"
 end
-

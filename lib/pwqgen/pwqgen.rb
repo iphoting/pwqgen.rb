@@ -1,5 +1,6 @@
 require 'securerandom'
 require 'pwqgen/wordlist'
+require 'pwqgen/pwned_passwords'
 
 # Public: Pwqgen is a Ruby implementation of passwdqc's pwqgen password
 # generator.
@@ -22,7 +23,9 @@ module Pwqgen
 
 	# Public: Returns a random generated password string.
 	#
-	# length - number of words used to create the passphrase.
+	# length      - number of words used to create the passphrase.
+	# check_pwned - if true, only return a passphrase that is absent from the
+	#               Pwned Passwords corpus. Requires network access.
 	#
 	# Example
 	#
@@ -33,8 +36,10 @@ module Pwqgen
 	# 	# => "Gate*Abound&hull"
 	#
 	# Returns a password string.
-	def self.generate(length = 3)
-		self::Generator.new.generate length
+	#
+	# Raises the same errors as Generator#generate when check_pwned is true.
+	def self.generate(length = 3, check_pwned: false)
+		self::Generator.new.generate length, check_pwned: check_pwned
 	end
 
 	def self.new
@@ -42,6 +47,10 @@ module Pwqgen
 	end
 
 	class Generator
+		# Public: Raised when every candidate passphrase was found in a breach.
+		class PwnedError < StandardError; end
+
+		MAX_PWNED_ATTEMPTS = 10
 		DEFAULT_SEPARATORS = "-_!$&*+=23456789".chars.freeze
 
 		def initialize(separators = DEFAULT_SEPARATORS)
@@ -50,7 +59,9 @@ module Pwqgen
 
 		# Public: Returns a random generated password string.
 		#
-		# length - number of words used to create the passphrase.
+		# length      - number of words used to create the passphrase.
+		# check_pwned - if true, only return a passphrase that is absent from the
+		#               Pwned Passwords corpus. Requires network access.
 		#
 		# Example
 		#
@@ -61,7 +72,23 @@ module Pwqgen
 		# 	# => "Gate*Abound&hull"
 		#
 		# Returns a password string.
-		def generate(length = 3)
+		#
+		# When check_pwned is true, raises PwnedPasswords::LookupError if the check
+		# could not be completed, or PwnedError if no unbreached passphrase was
+		# found in MAX_PWNED_ATTEMPTS attempts (likely only when length is 1).
+		def generate(length = 3, check_pwned: false)
+			return random_passphrase(length) unless check_pwned
+
+			MAX_PWNED_ATTEMPTS.times do
+				password = random_passphrase(length)
+				return password unless PwnedPasswords.pwned?(password)
+			end
+			raise PwnedError, "No unbreached passphrase found in #{MAX_PWNED_ATTEMPTS} attempts; try a longer length"
+		end
+
+		private
+
+		def random_passphrase(length)
 			output = []
 			(1..length).each do |i|
 				word = WORDLIST[SecureRandom.random_number(WORDLIST.length)]
