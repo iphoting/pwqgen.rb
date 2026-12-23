@@ -28,7 +28,7 @@ Feature: Password Generation
 		When I run `pwqgen.rb <args>`
 		Then the exit status should be 1
 		And the stdout should not contain anything
-		And the stderr should contain "Pwned Passwords lookup failed"
+		And the stderr should contain "Pwned Passwords lookup failed: Failed to open TCP connection to 127.0.0.1:1"
 
 		Examples:
 			| args            |
