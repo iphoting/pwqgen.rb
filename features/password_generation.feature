@@ -18,4 +18,19 @@ Feature: Password Generation
 		When I run `pwqgen.rb 5`
 		Then the output should match /^[A-Za-z]{3,9}([-_!$&*+=23456789][A-Za-z]{3,9}){4}$/
 
+	Scenario Outline: Refuse to output an unchecked password when the breach check fails
+		Given I set the environment variables to:
+			| variable    | value              |
+			| https_proxy | http://127.0.0.1:1 |
+			| HTTPS_PROXY | http://127.0.0.1:1 |
+			| no_proxy    |                    |
+			| NO_PROXY    |                    |
+		When I run `pwqgen.rb <args>`
+		Then the exit status should be 1
+		And the stdout should not contain anything
+		And the stderr should contain "Pwned Passwords lookup failed"
 
+		Examples:
+			| args            |
+			| --check-pwned   |
+			| -p 4            |

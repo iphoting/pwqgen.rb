@@ -19,9 +19,10 @@ bundle exec rake features   # cucumber integration tests only
 |------|---------|
 | `lib/pwqgen/wordlist.rb` | `Pwqgen::Generator::WORDLIST` constant — 7,776-word EFF list |
 | `lib/pwqgen/pwqgen.rb` | Core `Pwqgen` module and `Pwqgen::Generator` class |
+| `lib/pwqgen/pwned_passwords.rb` | Opt-in breach check against the Pwned Passwords range API |
 | `lib/pwqgen/version.rb` | `Pwqgen::VERSION` constant |
 | `bin/pwqgen.rb` | CLI entry point (uses `docopt` for argument parsing) |
-| `spec/lib/pwqgen_spec.rb` | RSpec unit tests |
+| `spec/lib/` | RSpec unit tests |
 | `features/` | Cucumber integration tests |
 
 ## Key conventions
